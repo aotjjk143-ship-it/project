@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- 3D Background Animation -->
+  <div id="three-bg"></div>
+  <div class="content-wrapper">
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard" class="active">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <!-- Welcome Section -->
+    <div class="card mb-4">
+      <h1 style="font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem;">Welcome back, <span id="userName"></span>! 👋</h1>
+      <p style="color: var(--gray);">Here's what's happening with your donations today.</p>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-4 mb-4">
+      <div class="card text-center">
+        <div style="font-size: 2.5rem; font-weight: 800; color: var(--primary); margin-bottom: 0.5rem;" id="totalDonated">0</div>
+        <p style="color: var(--gray); font-weight: 600;">Items Donated</p>
+      </div>
+
+      <div class="card text-center">
+        <div style="font-size: 2.5rem; font-weight: 800; color: var(--secondary); margin-bottom: 0.5rem;" id="totalReceived">0</div>
+        <p style="color: var(--gray); font-weight: 600;">Items Received</p>
+      </div>
+
+      <div class="card text-center">
+        <div style="font-size: 2.5rem; font-weight: 800; color: var(--accent); margin-bottom: 0.5rem;" id="activeChats">0</div>
+        <p style="color: var(--gray); font-weight: 600;">Active Chats</p>
+      </div>
+
+      <div class="card text-center">
+        <div style="font-size: 2.5rem; font-weight: 800; color: #f59e0b; margin-bottom: 0.5rem;" id="pendingRequests">0</div>
+        <p style="color: var(--gray); font-weight: 600;">Pending Requests</p>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card mb-4">
+      <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Quick Actions</h2>
+      <div class="grid grid-cols-3 gap-2">
+        <a href="/donate" class="btn btn-primary">📦 Post Donation</a>
+        <a href="/donations" class="btn btn-secondary">🔍 Browse Items</a>
+        <a href="/chat" class="btn btn-outline">💬 View Chats</a>
+      </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="grid grid-cols-2">
+      <!-- My Active Donations -->
+      <div class="card">
+        <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">My Active Donations</h2>
+        <div id="myDonations">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+      <!-- Recent Notifications -->
+      <div class="card">
+        <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Recent Notifications</h2>
+        <div id="recentNotifications">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    let user;
+
+    async function loadDashboard() {
+      user = await getCurrentUser();
+      if (!user) return;
+
+      document.getElementById('userName').textContent = user.name;
+
+      // Load stats
+      await loadStats();
+      await loadMyDonations();
+      await loadNotifications();
+    }
+
+    async function loadStats() {
+      try {
+        const historyData = await apiRequest('/api/history/stats');
+        document.getElementById('totalDonated').textContent = historyData.stats.donated;
+        document.getElementById('totalReceived').textContent = historyData.stats.received;
+
+        const chatsData = await apiRequest('/api/chat/active');
+        document.getElementById('activeChats').textContent = chatsData.chats.length;
+
+        const requestsData = await apiRequest('/api/requests/my-requests');
+        const pending = requestsData.requests.filter(r => r.status === 'Pending').length;
+        document.getElementById('pendingRequests').textContent = pending;
+      } catch (error) {
+        console.error('Error loading stats:', error);
+      }
+    }
+
+    async function loadMyDonations() {
+      try {
+        const data = await apiRequest('/api/donations/my-donations');
+        const container = document.getElementById('myDonations');
+        
+        if (data.donations.length === 0) {
+          container.innerHTML = '<p style="color: var(--gray); text-align: center;">No active donations yet. <a href="/donate" style="color: var(--primary);">Post your first donation!</a></p>';
+          return;
+        }
+
+        const activeDonations = data.donations.filter(d => d.status !== 'Donated').slice(0, 5);
+        
+        container.innerHTML = activeDonations.map(donation => `
+          <div style="padding: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-weight: 600;">${donation.itemName}</div>
+              <div style="font-size: 0.875rem; color: var(--gray);">${donation.category} • ${donation.status}</div>
+            </div>
+            <span class="badge badge-${donation.status === 'Available' ? 'success' : 'warning'}">${donation.status}</span>
+          </div>
+        `).join('');
+      } catch (error) {
+        document.getElementById('myDonations').innerHTML = '<p style="color: var(--gray);">Error loading donations</p>';
+      }
+    }
+
+    async function loadNotifications() {
+      try {
+        const data = await apiRequest('/api/notifications');
+        const container = document.getElementById('recentNotifications');
+        
+        if (data.notifications.length === 0) {
+          container.innerHTML = '<p style="color: var(--gray); text-align: center;">No notifications yet</p>';
+          return;
+        }
+
+        const recent = data.notifications.slice(0, 5);
+        
+        container.innerHTML = recent.map(notif => `
+          <div style="padding: 1rem; border-bottom: 1px solid var(--border); ${!notif.isRead ? 'background: #eff6ff;' : ''}">
+            <div style="font-weight: ${!notif.isRead ? '600' : '400'};">${notif.message}</div>
+            <div style="font-size: 0.875rem; color: var(--gray); margin-top: 0.25rem;">${formatDate(notif.createdAt)}</div>
+          </div>
+        `).join('');
+      } catch (error) {
+        document.getElementById('recentNotifications').innerHTML = '<p style="color: var(--gray);">Error loading notifications</p>';
+      }
+    }
+
+    loadDashboard();
+  </script>
+  </div>
+  <!-- End content-wrapper -->
+  
+  <script src="/js/docare-animation.js"></script>
+</body>
+</html>

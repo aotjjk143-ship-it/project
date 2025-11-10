@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Requests - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests" class="active">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <h1 style="font-size: 2rem; font-weight: 700; margin-bottom: 2rem;">Donation Requests 📋</h1>
+
+    <!-- Tabs -->
+    <div style="display: flex; gap: 1rem; margin-bottom: 2rem; border-bottom: 2px solid var(--border);">
+      <button onclick="switchTab('my-requests')" id="tab-my-requests" class="tab-btn active" 
+              style="padding: 1rem 2rem; border: none; background: none; font-weight: 600; cursor: pointer; border-bottom: 3px solid var(--primary);">
+        My Requests
+      </button>
+      <button onclick="switchTab('received-requests')" id="tab-received-requests" class="tab-btn"
+              style="padding: 1rem 2rem; border: none; background: none; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent;">
+        Requests for My Donations
+      </button>
+    </div>
+
+    <!-- My Requests Tab -->
+    <div id="my-requests-content" class="tab-content">
+      <div id="myRequestsContainer">
+        <div class="spinner"></div>
+      </div>
+    </div>
+
+    <!-- Received Requests Tab -->
+    <div id="received-requests-content" class="tab-content" style="display: none;">
+      <div id="receivedRequestsContainer">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    checkAuth();
+
+    function switchTab(tab) {
+      // Update tab buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.style.borderBottom = '3px solid transparent';
+        btn.classList.remove('active');
+      });
+      document.getElementById(`tab-${tab}`).style.borderBottom = '3px solid var(--primary)';
+      document.getElementById(`tab-${tab}`).classList.add('active');
+
+      // Update content
+      document.querySelectorAll('.tab-content').forEach(content => {
+        content.style.display = 'none';
+      });
+      document.getElementById(`${tab}-content`).style.display = 'block';
+
+      // Load data
+      if (tab === 'my-requests') {
+        loadMyRequests();
+      } else {
+        loadReceivedRequests();
+      }
+    }
+
+    async function loadMyRequests() {
+      try {
+        const data = await apiRequest('/api/requests/my-requests');
+        const container = document.getElementById('myRequestsContainer');
+
+        if (data.requests.length === 0) {
+          container.innerHTML = '<p style="color: var(--gray); text-align: center;">You haven\'t made any requests yet. <a href="/donations" style="color: var(--primary);">Browse donations</a></p>';
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="grid grid-cols-2">
+            ${data.requests.map(request => `
+              <div class="card">
+                ${request.donationId && request.donationId.imageURL ? `
+                  <img src="${request.donationId.imageURL}" alt="${request.itemName}" 
+                       style="width: 100%; height: 180px; object-fit: cover; border-radius: 0.5rem; margin-bottom: 1rem;">
+                ` : ''}
+                
+                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                  <div style="flex: 1;">
+                    <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">${request.itemName}</h3>
+                    <p style="color: var(--gray); font-size: 0.875rem;">${request.category} • Qty: ${request.quantity}</p>
+                  </div>
+                  <span class="badge badge-${request.status === 'Pending' ? 'warning' : request.status === 'Accepted' ? 'success' : 'danger'}">${request.status}</span>
+                </div>
+                
+                <div style="margin-bottom: 1rem;">
+                  <div style="font-weight: 600; margin-bottom: 0.25rem;">Urgency: <span class="badge badge-${request.urgency === 'Critical' ? 'danger' : request.urgency === 'High' ? 'warning' : 'info'}">${request.urgency}</span></div>
+                  <div style="font-weight: 600; margin-bottom: 0.5rem;">Reason:</div>
+                  <p style="color: var(--gray); font-size: 0.875rem;">${request.reason}</p>
+                </div>
+
+                <div style="padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.875rem; color: var(--gray);">
+                  Requested ${formatDate(request.date)}
+                </div>
+
+                ${request.status === 'Accepted' ? `
+                  <button onclick="window.location.href='/chat?donation=${request.donationId._id}'" class="btn btn-primary w-full mt-2">
+                    💬 Open Chat
+                  </button>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } catch (error) {
+        document.getElementById('myRequestsContainer').innerHTML = '<p style="color: var(--gray);">Error loading requests</p>';
+      }
+    }
+
+    async function loadReceivedRequests() {
+      try {
+        const donationsData = await apiRequest('/api/donations/my-donations');
+        const container = document.getElementById('receivedRequestsContainer');
+
+        const donationsWithRequests = donationsData.donations.filter(d => d.status !== 'Available');
+
+        if (donationsWithRequests.length === 0) {
+          container.innerHTML = '<p style="color: var(--gray); text-align: center;">No requests received yet</p>';
+          return;
+        }
+
+        let html = '';
+        for (const donation of donationsWithRequests) {
+          const requestsData = await apiRequest(`/api/requests/donation/${donation._id}`);
+          
+          html += `
+            <div class="card mb-3">
+              <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">${donation.itemName}</h3>
+              <div class="grid grid-cols-2">
+                ${requestsData.requests.map(request => `
+                  <div style="padding: 1rem; border: 2px solid var(--border); border-radius: 0.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                      <div>
+                        <div style="font-weight: 700;">${request.requesterId.name}</div>
+                        <div style="font-size: 0.875rem; color: var(--gray);">Qty: ${request.quantity}</div>
+                      </div>
+                      <span class="badge badge-${request.status === 'Pending' ? 'warning' : request.status === 'Accepted' ? 'success' : 'danger'}">${request.status}</span>
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                      <div style="font-weight: 600; margin-bottom: 0.25rem;">Urgency: <span class="badge badge-${request.urgency === 'Critical' ? 'danger' : request.urgency === 'High' ? 'warning' : 'info'}">${request.urgency}</span></div>
+                      <div style="font-weight: 600; margin-bottom: 0.5rem;">Reason:</div>
+                      <p style="color: var(--gray); font-size: 0.875rem;">${request.reason}</p>
+                    </div>
+
+                    <div style="margin-bottom: 1rem; padding: 0.75rem; background: var(--light); border-radius: 0.5rem; font-size: 0.875rem;">
+                      <div><strong>Contact:</strong> ${request.requesterId.contactNumber}</div>
+                      <div><strong>Address:</strong> ${request.requesterId.address}</div>
+                    </div>
+
+                    ${request.status === 'Pending' ? `
+                      <div style="display: flex; gap: 0.5rem;">
+                        <button onclick="acceptRequest('${request._id}')" class="btn btn-secondary" style="flex: 1; padding: 0.5rem;">Accept</button>
+                        <button onclick="declineRequest('${request._id}')" class="btn btn-outline" style="flex: 1; padding: 0.5rem;">Decline</button>
+                      </div>
+                    ` : request.status === 'Accepted' ? `
+                      <button onclick="window.location.href='/chat?donation=${donation._id}'" class="btn btn-primary w-full">
+                        💬 Open Chat
+                      </button>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        container.innerHTML = html;
+      } catch (error) {
+        document.getElementById('receivedRequestsContainer').innerHTML = '<p style="color: var(--gray);">Error loading requests</p>';
+      }
+    }
+
+    async function acceptRequest(requestId) {
+      if (!confirm('Are you sure you want to accept this request? All other requests will be declined.')) {
+        return;
+      }
+
+      try {
+        await apiRequest(`/api/requests/${requestId}/accept`, { method: 'PUT' });
+        showAlert('Request accepted! You can now chat with the requester.', 'success');
+        loadReceivedRequests();
+      } catch (error) {
+        showAlert(error.message || 'Failed to accept request', 'error');
+      }
+    }
+
+    async function declineRequest(requestId) {
+      if (!confirm('Are you sure you want to decline this request?')) {
+        return;
+      }
+
+      try {
+        await apiRequest(`/api/requests/${requestId}/decline`, { method: 'PUT' });
+        showAlert('Request declined', 'success');
+        loadReceivedRequests();
+      } catch (error) {
+        showAlert(error.message || 'Failed to decline request', 'error');
+      }
+    }
+
+    // Load initial tab
+    loadMyRequests();
+  </script>
+</body>
+</html>

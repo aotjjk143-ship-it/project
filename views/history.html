@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>History - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history" class="active">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <h1 style="font-size: 2rem; font-weight: 700; margin-bottom: 2rem;">Donation History 📜</h1>
+
+    <!-- Stats Summary -->
+    <div class="grid grid-cols-3 mb-4">
+      <div class="card text-center">
+        <div style="font-size: 3rem; font-weight: 800; color: var(--primary); margin-bottom: 0.5rem;" id="totalDonated">0</div>
+        <p style="color: var(--gray); font-weight: 600;">Total Donated</p>
+      </div>
+
+      <div class="card text-center">
+        <div style="font-size: 3rem; font-weight: 800; color: var(--secondary); margin-bottom: 0.5rem;" id="totalReceived">0</div>
+        <p style="color: var(--gray); font-weight: 600;">Total Received</p>
+      </div>
+
+      <div class="card text-center">
+        <div style="font-size: 3rem; font-weight: 800; color: var(--accent); margin-bottom: 0.5rem;" id="totalImpact">0</div>
+        <p style="color: var(--gray); font-weight: 600;">Total Impact</p>
+      </div>
+    </div>
+
+    <!-- History List -->
+    <div class="card">
+      <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Activity Timeline</h2>
+      <div id="historyContainer">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    checkAuth();
+
+    async function loadHistory() {
+      try {
+        const [historyData, statsData] = await Promise.all([
+          apiRequest('/api/history'),
+          apiRequest('/api/history/stats')
+        ]);
+
+        // Update stats
+        document.getElementById('totalDonated').textContent = statsData.stats.donated;
+        document.getElementById('totalReceived').textContent = statsData.stats.received;
+        document.getElementById('totalImpact').textContent = statsData.stats.total;
+
+        displayHistory(historyData.history);
+      } catch (error) {
+        document.getElementById('historyContainer').innerHTML = 
+          '<p style="color: var(--gray); text-align: center;">Error loading history</p>';
+      }
+    }
+
+    function displayHistory(history) {
+      const container = document.getElementById('historyContainer');
+
+      if (history.length === 0) {
+        container.innerHTML = `
+          <div class="text-center">
+            <div style="font-size: 4rem; margin-bottom: 1rem;">📭</div>
+            <p style="color: var(--gray);">No history yet. Start donating or requesting items!</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = history.map(item => `
+        <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; gap: 1.5rem; align-items: start;">
+          ${item.donationId?.imageURL ? `
+            <img src="${item.donationId.imageURL}" alt="${item.itemName}" 
+                 style="width: 80px; height: 80px; object-fit: cover; border-radius: 0.5rem;">
+          ` : `
+            <div style="width: 80px; height: 80px; background: var(--light); border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; font-size: 2rem;">
+              ${item.action === 'Donated' ? '🎁' : '📦'}
+            </div>
+          `}
+          
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem;">
+              <div>
+                <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">${item.itemName}</h3>
+                <p style="color: var(--gray); font-size: 0.875rem;">${item.category}</p>
+              </div>
+              <span class="badge badge-${item.action === 'Donated' ? 'success' : item.action === 'Received' ? 'info' : 'danger'}">${item.action}</span>
+            </div>
+
+            <div style="margin-bottom: 0.5rem;">
+              <span style="font-weight: 600;">
+                ${item.action === 'Donated' ? 'Received by:' : 'Donated by:'}
+              </span>
+              ${item.otherUserId.name}
+            </div>
+
+            <div style="font-size: 0.875rem; color: var(--gray);">
+              📍 ${item.otherUserId.address} • 📞 ${item.otherUserId.contactNumber}
+            </div>
+
+            <div style="font-size: 0.875rem; color: var(--gray); margin-top: 0.5rem;">
+              ${formatDate(item.date)}
+            </div>
+
+            ${item.action !== 'Declined' ? `
+              <button onclick="window.location.href='/chat?donation=${item.donationId._id}'" class="btn btn-outline mt-2" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                💬 View Chat
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>

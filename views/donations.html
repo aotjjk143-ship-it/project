@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Donations - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <div id="three-bg"></div>
+  <div class="content-wrapper">
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations" class="active">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <!-- Header -->
+    <div class="card mb-4">
+      <h1 style="font-size: 2rem; font-weight: 700; margin-bottom: 1.5rem;">Browse Available Donations 🔍</h1>
+      
+      <!-- Filters -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="form-group" style="margin-bottom: 0;">
+          <input type="text" id="searchInput" class="form-input" placeholder="Search items...">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <select id="categoryFilter" class="form-select">
+            <option value="">All Categories</option>
+            <option value="Clothing">Clothing</option>
+            <option value="Books">Books</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Furniture">Furniture</option>
+            <option value="Toys">Toys</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Donations Grid -->
+    <div id="donationsContainer">
+      <div class="spinner"></div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    checkAuth();
+    let allDonations = [];
+
+    async function loadDonations() {
+      try {
+        const category = document.getElementById('categoryFilter').value;
+        const search = document.getElementById('searchInput').value;
+        
+        let url = '/api/donations?';
+        if (category) url += `category=${category}&`;
+        if (search) url += `search=${search}`;
+
+        const data = await apiRequest(url);
+        allDonations = data.donations;
+        displayDonations(allDonations);
+      } catch (error) {
+        document.getElementById('donationsContainer').innerHTML = 
+          '<p style="color: var(--gray); text-align: center;">Error loading donations</p>';
+      }
+    }
+
+    function displayDonations(donations) {
+      const container = document.getElementById('donationsContainer');
+      const currentUser = JSON.parse(localStorage.getItem('user'));
+      
+      if (donations.length === 0) {
+        container.innerHTML = '<p style="color: var(--gray); text-align: center;">No donations found</p>';
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="grid grid-cols-3">
+          ${donations.map(donation => {
+            const isOwner = currentUser && currentUser.id === donation.donorId._id;
+            return `
+              <div class="card" style="cursor: pointer; ${isOwner ? 'border: 2px solid var(--primary);' : ''}" onclick="viewDonation('${donation._id}')">
+                ${isOwner ? '<div style="background: var(--primary); color: white; padding: 0.25rem 0.75rem; border-radius: 0.25rem; font-size: 0.75rem; font-weight: 600; margin-bottom: 0.5rem; display: inline-block;">Your Donation</div>' : ''}
+                <img src="${donation.imageURL}" alt="${donation.itemName}" 
+                     style="width: 100%; height: 200px; object-fit: cover; border-radius: 0.5rem; margin-bottom: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem;">
+                  <h3 style="font-size: 1.25rem; font-weight: 700;">${donation.itemName}</h3>
+                  <span class="badge badge-${donation.status === 'Available' ? 'success' : 'warning'}">${donation.status}</span>
+                </div>
+                <p style="color: var(--gray); margin-bottom: 0.5rem;">${donation.category} • ${donation.condition}</p>
+                <p style="color: var(--gray); font-size: 0.875rem; margin-bottom: 1rem;">${donation.description.substring(0, 100)}...</p>
+                <div style="padding-top: 1rem; border-top: 1px solid var(--border);">
+                  <div style="font-weight: 600; margin-bottom: 0.25rem;">📍 ${donation.donorId.name}</div>
+                  <div style="font-size: 0.875rem; color: var(--gray);">${donation.donorId.address}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function viewDonation(id) {
+      window.location.href = `/donation/${id}`;
+    }
+
+    // Event listeners
+    document.getElementById('searchInput').addEventListener('input', loadDonations);
+    document.getElementById('categoryFilter').addEventListener('change', loadDonations);
+
+    loadDonations();
+  </script>
+  </div>
+  <script src="/js/docare-animation.js"></script>
+</body>
+</html>

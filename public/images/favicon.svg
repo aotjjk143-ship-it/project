@@ -1,0 +1,21 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle -->
+  <circle cx="32" cy="32" r="32" fill="#3b82f6"/>
+  
+  <!-- Heart with hands icon -->
+  <g transform="translate(16, 16)">
+    <!-- Left hand -->
+    <path d="M 2 18 Q 2 14 6 14 L 10 18" fill="white" stroke="white" stroke-width="2" stroke-linecap="round"/>
+    
+    <!-- Right hand -->
+    <path d="M 30 18 Q 30 14 26 14 L 22 18" fill="white" stroke="white" stroke-width="2" stroke-linecap="round"/>
+    
+    <!-- Heart -->
+    <path d="M 16 10 C 16 5 11 3 8 7 C 8 7 6 10 6 14 L 16 28 L 26 14 C 26 10 24 7 24 7 C 21 3 16 5 16 10 Z" fill="#ef4444"/>
+    
+    <!-- Globe lines -->
+    <circle cx="16" cy="16" r="5" fill="none" stroke="white" stroke-width="1.5" opacity="0.9"/>
+    <path d="M 16 11 Q 19 16 16 21" fill="none" stroke="white" stroke-width="1.2" opacity="0.9"/>
+    <path d="M 16 11 Q 13 16 16 21" fill="none" stroke="white" stroke-width="1.2" opacity="0.9"/>
+  </g>
+</svg>

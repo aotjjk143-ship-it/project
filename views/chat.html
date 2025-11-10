@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat" class="active">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <h1 style="font-size: 2rem; font-weight: 700; margin-bottom: 2rem;">Messages 💬</h1>
+
+    <div class="grid grid-cols-3">
+      <!-- Chat List -->
+      <div class="card" style="height: 600px; overflow-y: auto;">
+        <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">Active Chats</h2>
+        <div id="chatList">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+      <!-- Chat Window -->
+      <div class="card" style="grid-column: span 2; height: 600px; display: flex; flex-direction: column;">
+        <div id="chatHeader" style="padding-bottom: 1rem; border-bottom: 2px solid var(--border); margin-bottom: 1rem; display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: start;">
+            <div>
+              <h2 id="chatTitle" style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;"></h2>
+              <p id="chatSubtitle" style="color: var(--gray); font-size: 0.875rem;"></p>
+            </div>
+            <button onclick="clearChatConfirm()" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+              🗑️ Clear Chat
+            </button>
+          </div>
+        </div>
+
+        <div id="emptyState" style="flex: 1; display: flex; align-items: center; justify-content: center; color: var(--gray);">
+          Select a chat to start messaging
+        </div>
+
+        <div id="chatWindow" style="display: none; flex: 1; display: flex; flex-direction: column;">
+          <div id="chatMessages" class="chat-messages" style="flex: 1; overflow-y: auto; padding: 1rem; background: var(--light); border-radius: 0.5rem; margin-bottom: 1rem;">
+          </div>
+
+          <div id="typingIndicator" style="display: none; padding: 0.5rem; font-size: 0.875rem; color: var(--gray); font-style: italic;">
+            Typing...
+          </div>
+
+          <div class="chat-input-container">
+            <input type="text" id="messageInput" class="form-input" placeholder="Type your message..." style="flex: 1;">
+            <button onclick="sendMessage()" class="btn btn-primary">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    checkAuth();
+    let activeChats = [];
+    let currentChat = null;
+    let currentUser;
+    window.activeChatDonationId = null;
+
+    async function loadChats() {
+      currentUser = JSON.parse(localStorage.getItem('user'));
+      
+      try {
+        const data = await apiRequest('/api/chat/active');
+        activeChats = data.chats;
+        displayChatList(activeChats);
+
+        // Check if donation ID in URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const donationId = urlParams.get('donation');
+        if (donationId) {
+          const chat = activeChats.find(c => c.donationId === donationId);
+          if (chat) {
+            selectChat(chat);
+          }
+        }
+      } catch (error) {
+        document.getElementById('chatList').innerHTML = '<p style="color: var(--gray); text-align: center;">Error loading chats</p>';
+      }
+    }
+
+    function displayChatList(chats) {
+      const container = document.getElementById('chatList');
+
+      if (chats.length === 0) {
+        container.innerHTML = '<p style="color: var(--gray); text-align: center; font-size: 0.875rem;">No active chats yet</p>';
+        return;
+      }
+
+      container.innerHTML = chats.map(chat => `
+        <div onclick="selectChat(${JSON.stringify(chat).replace(/"/g, '&quot;')})" 
+             style="padding: 1rem; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.2s;"
+             onmouseover="this.style.background='var(--light)'" 
+             onmouseout="this.style.background='white'">
+          <div style="font-weight: 700; margin-bottom: 0.25rem;">${chat.itemName}</div>
+          <div style="font-size: 0.875rem; color: var(--gray); margin-bottom: 0.25rem;">${chat.otherUser.name}</div>
+          ${chat.lastMessage ? `
+            <div style="font-size: 0.75rem; color: var(--gray);">${chat.lastMessage.message.substring(0, 30)}...</div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function selectChat(chat) {
+      currentChat = chat;
+      window.activeChatDonationId = chat.donationId;
+
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('chatHeader').style.display = 'block';
+      document.getElementById('chatWindow').style.display = 'flex';
+
+      document.getElementById('chatTitle').textContent = chat.itemName;
+      document.getElementById('chatSubtitle').textContent = `Chat with ${chat.otherUser.name}`;
+
+      await loadChatMessages(chat.donationId);
+    }
+
+    async function loadChatMessages(donationId) {
+      try {
+        const data = await apiRequest(`/api/chat/${donationId}`);
+        displayMessages(data.messages);
+      } catch (error) {
+        console.error('Error loading messages:', error);
+      }
+    }
+
+    function displayMessages(messages) {
+      const container = document.getElementById('chatMessages');
+      
+      if (messages.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: var(--gray); padding: 2rem;">No messages yet. Start the conversation!</p>';
+        return;
+      }
+      
+      container.innerHTML = messages.map(msg => {
+        const isSent = msg.senderId._id === currentUser.id;
+        return `
+          <div class="chat-message ${isSent ? 'sent' : 'received'}">
+            <div class="message-bubble">
+              <div style="margin-bottom: 0.5rem;">${msg.message}</div>
+              <div style="font-size: 0.7rem; opacity: 0.8; font-weight: 500;">
+                ${formatDateTime(msg.timestamp)}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function appendMessageToChat(message) {
+      const container = document.getElementById('chatMessages');
+      
+      // Remove empty state if present
+      const emptyState = container.querySelector('p');
+      if (emptyState) {
+        emptyState.remove();
+      }
+      
+      const isSent = message.senderId._id === currentUser.id;
+      
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `chat-message ${isSent ? 'sent' : 'received'}`;
+      messageDiv.innerHTML = `
+        <div class="message-bubble">
+          <div style="margin-bottom: 0.5rem;">${message.message}</div>
+          <div style="font-size: 0.7rem; opacity: 0.8; font-weight: 500;">
+            ${formatDateTime(message.timestamp)}
+          </div>
+        </div>
+      `;
+      
+      container.appendChild(messageDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const message = input.value.trim();
+
+      if (!message || !currentChat) return;
+
+      try {
+        const data = await apiRequest('/api/chat', {
+          method: 'POST',
+          body: {
+            donationId: currentChat.donationId,
+            message
+          }
+        });
+
+        appendMessageToChat(data.message);
+        input.value = '';
+
+        // Send via socket for real-time
+        sendSocketMessage(currentChat.otherUser._id, data.message);
+      } catch (error) {
+        showAlert('Failed to send message', 'error');
+      }
+    }
+
+    // Send message on Enter key
+    document.addEventListener('DOMContentLoaded', () => {
+      const input = document.getElementById('messageInput');
+      if (input) {
+        input.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') {
+            sendMessage();
+          }
+        });
+
+        // Typing indicator
+        let typingTimeout;
+        input.addEventListener('input', () => {
+          if (currentChat) {
+            sendTypingIndicator(currentChat.otherUser._id, true);
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => {
+              sendTypingIndicator(currentChat.otherUser._id, false);
+            }, 1000);
+          }
+        });
+      }
+    });
+
+    function showTypingIndicator(isTyping) {
+      const indicator = document.getElementById('typingIndicator');
+      indicator.style.display = isTyping ? 'block' : 'none';
+    }
+
+    // Clear chat confirmation
+    function clearChatConfirm() {
+      if (!currentChat) return;
+      
+      if (confirm('⚠️ Are you sure you want to clear this chat?\n\nThis will PERMANENTLY DELETE all messages for BOTH users. This action cannot be undone!')) {
+        clearChat();
+      }
+    }
+
+    // Clear chat - Delete messages from server
+    async function clearChat() {
+      if (!currentChat) return;
+
+      try {
+        await apiRequest(`/api/chat/${currentChat.donationId}`, {
+          method: 'DELETE'
+        });
+
+        const container = document.getElementById('chatMessages');
+        container.innerHTML = '<p style="text-align: center; color: var(--gray); padding: 2rem;">Chat cleared successfully. Start a new conversation!</p>';
+        showAlert('Chat cleared permanently for both users', 'success');
+        
+        // Reload chats to update last message
+        loadChats();
+      } catch (error) {
+        showAlert(error.message || 'Failed to clear chat', 'error');
+      }
+    }
+
+    loadChats();
+  </script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile" class="active">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <div style="max-width: 700px; margin: 0 auto;">
+      <div class="card">
+        <div style="text-align: center; margin-bottom: 2rem;">
+          <div style="width: 120px; height: 120px; background: linear-gradient(135deg, var(--primary), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 3rem; color: white; font-weight: 800;">
+            <span id="userInitial"></span>
+          </div>
+          <h1 style="font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem;" id="displayName"></h1>
+          <p style="color: var(--gray);" id="displayEmail"></p>
+        </div>
+
+        <form id="profileForm">
+          <div class="form-group">
+            <label class="form-label">Username</label>
+            <input type="text" id="username" class="form-input" disabled style="background: var(--light); cursor: not-allowed;">
+            <p style="font-size: 0.875rem; color: var(--gray); margin-top: 0.25rem;">Username cannot be changed</p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" id="name" class="form-input" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="email" class="form-input" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Contact Number</label>
+            <input type="tel" id="contactNumber" class="form-input" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Address</label>
+            <textarea id="address" class="form-textarea" required></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-full">Update Profile</button>
+        </form>
+      </div>
+
+      <!-- Stats Card -->
+      <div class="card mt-4">
+        <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Your Impact</h2>
+        <div class="grid grid-cols-3">
+          <div class="text-center">
+            <div style="font-size: 2.5rem; font-weight: 800; color: var(--primary); margin-bottom: 0.5rem;" id="profileDonated">0</div>
+            <p style="color: var(--gray); font-weight: 600;">Donated</p>
+          </div>
+          <div class="text-center">
+            <div style="font-size: 2.5rem; font-weight: 800; color: var(--secondary); margin-bottom: 0.5rem;" id="profileReceived">0</div>
+            <p style="color: var(--gray); font-weight: 600;">Received</p>
+          </div>
+          <div class="text-center">
+            <div style="font-size: 2.5rem; font-weight: 800; color: var(--accent); margin-bottom: 0.5rem;" id="profileTotal">0</div>
+            <p style="color: var(--gray); font-weight: 600;">Total</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Danger Zone -->
+      <div class="card" style="border: 2px solid #ef4444;">
+        <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; color: #ef4444;">⚠️ Danger Zone</h2>
+        <p style="color: var(--gray); margin-bottom: 1.5rem;">Once you delete your account, there is no going back. Please be certain.</p>
+        <button onclick="confirmDeleteAccount()" class="btn" style="background: #ef4444; color: white; width: 100%;">
+          🗑️ Delete My Account
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Account Confirmation Modal -->
+  <div id="deleteModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+      <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; color: #ef4444;">⚠️ Delete Account</h2>
+      <p style="margin-bottom: 1rem;">Are you absolutely sure you want to delete your account?</p>
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 0.5rem; padding: 1rem; margin-bottom: 1.5rem;">
+        <p style="font-weight: 600; color: #991b1b; margin-bottom: 0.5rem;">This action will:</p>
+        <ul style="color: #991b1b; margin-left: 1.5rem;">
+          <li>Permanently delete your account</li>
+          <li>Remove all your donations</li>
+          <li>Delete all your requests</li>
+          <li>Clear all your chat history</li>
+          <li>Remove all notifications</li>
+          <li>Delete your donation history</li>
+        </ul>
+        <p style="font-weight: 600; color: #991b1b; margin-top: 0.5rem;">This action cannot be undone!</p>
+      </div>
+      <div style="display: flex; gap: 1rem;">
+        <button onclick="closeDeleteModal()" class="btn btn-outline" style="flex: 1;">Cancel</button>
+        <button onclick="deleteAccount()" class="btn" style="flex: 1; background: #ef4444; color: white;">Yes, Delete My Account</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    let user;
+
+    async function loadProfile() {
+      user = await getCurrentUser();
+      if (!user) return;
+
+      // Display user info
+      document.getElementById('userInitial').textContent = user.name.charAt(0).toUpperCase();
+      document.getElementById('displayName').textContent = user.name;
+      document.getElementById('displayEmail').textContent = '@' + user.username;
+
+      // Fill form
+      document.getElementById('username').value = user.username;
+      document.getElementById('name').value = user.name;
+      document.getElementById('email').value = user.email;
+      document.getElementById('contactNumber').value = user.contactNumber;
+      document.getElementById('address').value = user.address;
+
+      // Load stats
+      try {
+        const statsData = await apiRequest('/api/history/stats');
+        document.getElementById('profileDonated').textContent = statsData.stats.donated;
+        document.getElementById('profileReceived').textContent = statsData.stats.received;
+        document.getElementById('profileTotal').textContent = statsData.stats.total;
+      } catch (error) {
+        console.error('Error loading stats:', error);
+      }
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const updatedData = {
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        contactNumber: document.getElementById('contactNumber').value,
+        address: document.getElementById('address').value
+      };
+
+      try {
+        const data = await apiRequest('/api/auth/profile', {
+          method: 'PUT',
+          body: updatedData
+        });
+
+        localStorage.setItem('user', JSON.stringify(data.user));
+        showAlert('Profile updated successfully!', 'success');
+        loadProfile();
+      } catch (error) {
+        showAlert(error.message || 'Failed to update profile', 'error');
+      }
+    });
+
+    function confirmDeleteAccount() {
+      document.getElementById('deleteModal').style.display = 'flex';
+    }
+
+    function closeDeleteModal() {
+      document.getElementById('deleteModal').style.display = 'none';
+    }
+
+    async function deleteAccount() {
+      try {
+        await apiRequest('/api/auth/delete-account', {
+          method: 'DELETE'
+        });
+
+        showAlert('Account deleted successfully', 'success');
+        
+        // Clear local storage and redirect
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 1500);
+      } catch (error) {
+        showAlert(error.message || 'Failed to delete account', 'error');
+        closeDeleteModal();
+      }
+    }
+
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+      const modal = document.getElementById('deleteModal');
+      if (event.target === modal) {
+        closeDeleteModal();
+      }
+    };
+
+    loadProfile();
+  </script>
+</body>
+</html>

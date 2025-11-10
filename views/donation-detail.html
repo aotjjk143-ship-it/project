@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Donation Details - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <div id="donationDetail">
+      <div class="spinner"></div>
+    </div>
+  </div>
+
+  <!-- Request Modal -->
+  <div id="requestModal" class="modal">
+    <div class="modal-content">
+      <h2 style="font-size: 1.75rem; font-weight: 700; margin-bottom: 1.5rem;">Send Request</h2>
+      
+      <form id="requestForm">
+        <div class="form-group">
+          <label class="form-label">Quantity Needed *</label>
+          <input type="number" id="requestQuantity" class="form-input" min="1" value="1" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Urgency *</label>
+          <select id="urgency" class="form-select" required>
+            <option value="">Select Urgency</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+            <option value="Critical">Critical</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Reason for Request *</label>
+          <textarea id="reason" class="form-textarea" placeholder="Please explain why you need this item..." required></textarea>
+        </div>
+
+        <div style="display: flex; gap: 1rem;">
+          <button type="submit" class="btn btn-primary" style="flex: 1;">Send Request</button>
+          <button type="button" onclick="closeRequestModal()" class="btn btn-outline" style="flex: 1;">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    checkAuth();
+    let donation;
+    let currentUser;
+
+    async function loadDonationDetail() {
+      const donationId = window.location.pathname.split('/').pop();
+      currentUser = JSON.parse(localStorage.getItem('user'));
+
+      try {
+        const data = await apiRequest(`/api/donations/${donationId}`);
+        donation = data.donation;
+        const hasAcceptedRequest = data.hasAcceptedRequest;
+        displayDonation(donation, hasAcceptedRequest);
+      } catch (error) {
+        document.getElementById('donationDetail').innerHTML =
+          '<p style="color: var(--gray); text-align: center;">Error loading donation details</p>';
+      }
+    }
+
+    function displayDonation(donation, hasAcceptedRequest) {
+      const isOwner = currentUser.id === donation.donorId._id;
+      
+      document.getElementById('donationDetail').innerHTML = `
+        <div class="grid grid-cols-2">
+          <!-- Image Section -->
+          <div>
+            <img src="${donation.imageURL}" alt="${donation.itemName}" 
+                 style="width: 100%; border-radius: 1rem; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+          </div>
+
+          <!-- Details Section -->
+          <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+              <h1 style="font-size: 2.5rem; font-weight: 800;">${donation.itemName}</h1>
+              <span class="badge badge-${donation.status === 'Available' ? 'success' : donation.status === 'Requested' ? 'warning' : 'info'}" 
+                    style="font-size: 1rem; padding: 0.5rem 1rem;">${donation.status}</span>
+            </div>
+
+            <div style="margin-bottom: 2rem;">
+              <div style="display: inline-block; margin-right: 1rem;">
+                <span style="font-weight: 600;">Category:</span> ${donation.category}
+              </div>
+              <div style="display: inline-block; margin-right: 1rem;">
+                <span style="font-weight: 600;">Condition:</span> ${donation.condition}
+              </div>
+              <div style="display: inline-block;">
+                <span style="font-weight: 600;">Quantity:</span> ${donation.quantity}
+              </div>
+            </div>
+
+            <div style="margin-bottom: 2rem;">
+              <h3 style="font-weight: 700; margin-bottom: 0.5rem;">Description</h3>
+              <p style="color: var(--gray); line-height: 1.6;">${donation.description}</p>
+            </div>
+
+            <div style="padding: 1.5rem; background: var(--light); border-radius: 0.5rem; margin-bottom: 2rem;">
+              <h3 style="font-weight: 700; margin-bottom: 1rem;">📍 Donor Information</h3>
+              <div style="margin-bottom: 0.5rem;">
+                <span style="font-weight: 600;">Name:</span> ${donation.donorId.name}
+              </div>
+              <div style="margin-bottom: 0.5rem;">
+                <span style="font-weight: 600;">Address:</span> ${donation.donorId.address}
+              </div>
+            </div>
+
+            ${donation.status === 'Donated' ? `
+              <div class="alert alert-success">
+                ✅ This item has been donated and is no longer available.
+              </div>
+            ` : !isOwner && donation.status === 'Available' ? `
+              <button onclick="openRequestModal()" class="btn btn-primary w-full" style="font-size: 1.125rem; padding: 1rem;">
+                📨 Send Request
+              </button>
+            ` : isOwner ? `
+              <div class="alert alert-info">
+                This is your donation. You'll be notified when someone requests it.
+              </div>
+            ` : `
+              <div class="alert alert-info">
+                This item is no longer available for requests.
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function openRequestModal() {
+      document.getElementById('requestModal').classList.add('active');
+      document.getElementById('requestQuantity').max = donation.quantity;
+    }
+
+    function closeRequestModal() {
+      document.getElementById('requestModal').classList.remove('active');
+      document.getElementById('requestForm').reset();
+    }
+
+    document.getElementById('requestForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const requestData = {
+        donationId: donation._id,
+        quantity: document.getElementById('requestQuantity').value,
+        urgency: document.getElementById('urgency').value,
+        reason: document.getElementById('reason').value
+      };
+
+      try {
+        await apiRequest('/api/requests', {
+          method: 'POST',
+          body: requestData
+        });
+
+        showAlert('Request sent successfully! The donor will be notified.', 'success');
+        closeRequestModal();
+        setTimeout(() => {
+          window.location.href = '/requests';
+        }, 2000);
+      } catch (error) {
+        showAlert(error.message || 'Failed to send request', 'error');
+      }
+    });
+
+    loadDonationDetail();
+  </script>
+</body>
+</html>

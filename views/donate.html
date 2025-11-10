@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Post Donation - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <div id="three-bg"></div>
+  <div class="content-wrapper">
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate" class="active">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <div style="max-width: 700px; margin: 0 auto;">
+      <div class="card">
+        <h1 style="font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem;">Post a Donation 📦</h1>
+        <p style="color: var(--gray); margin-bottom: 2rem;">Share what you'd like to donate and help someone in need</p>
+
+        <form id="donationForm">
+          <div class="form-group">
+            <label class="form-label">Item Name *</label>
+            <input type="text" id="itemName" class="form-input" placeholder="e.g., Winter Jacket" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Category *</label>
+            <select id="category" class="form-select" required>
+              <option value="">Select Category</option>
+              <option value="Clothing">Clothing</option>
+              <option value="Books">Books</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Furniture">Furniture</option>
+              <option value="Toys">Toys</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Condition *</label>
+            <select id="condition" class="form-select" required>
+              <option value="">Select Condition</option>
+              <option value="New">New</option>
+              <option value="Like New">Like New</option>
+              <option value="Good">Good</option>
+              <option value="Fair">Fair</option>
+              <option value="Used">Used</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Quantity *</label>
+            <input type="number" id="quantity" class="form-input" min="1" value="1" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Description *</label>
+            <textarea id="description" class="form-textarea" placeholder="Provide details about the item, its condition, and any other relevant information..." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Upload Image *</label>
+            <input type="file" id="image" class="form-input" accept="image/*" required>
+            <div id="imagePreview" style="margin-top: 1rem; display: none;">
+              <img id="previewImg" style="max-width: 100%; border-radius: 0.5rem;" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-full">Post Donation</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Modal -->
+  <div id="successModal" class="modal">
+    <div class="modal-content text-center">
+      <div style="font-size: 4rem; margin-bottom: 1rem;">🎉</div>
+      <h2 style="font-size: 2rem; font-weight: 700; margin-bottom: 1rem;">Thank You!</h2>
+      <p style="color: var(--gray); margin-bottom: 2rem;">Your donation has been posted successfully. You'll be notified when someone requests it.</p>
+      <button onclick="window.location.href='/dashboard'" class="btn btn-primary">Go to Dashboard</button>
+      <button onclick="window.location.href='/donate'" class="btn btn-outline" style="margin-left: 1rem;">Post Another</button>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    checkAuth();
+
+    // Image preview
+    document.getElementById('image').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          document.getElementById('previewImg').src = e.target.result;
+          document.getElementById('imagePreview').style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // Form submission
+    document.getElementById('donationForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const itemName = document.getElementById('itemName').value;
+      const itemNameRegex = /^[a-zA-Z\s]+$/;
+
+      if (!itemNameRegex.test(itemName)) {
+        showAlert('Item name must contain only letters and spaces.', 'error');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('itemName', itemName);
+      formData.append('category', document.getElementById('category').value);
+      formData.append('condition', document.getElementById('condition').value);
+      formData.append('quantity', document.getElementById('quantity').value);
+      formData.append('description', document.getElementById('description').value);
+      formData.append('image', document.getElementById('image').files[0]);
+
+      try {
+        const token = localStorage.getItem('token');
+        const response = await fetch('/api/donations', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          document.getElementById('successModal').classList.add('active');
+        } else {
+          showAlert(data.error || 'Failed to post donation', 'error');
+        }
+      } catch (error) {
+        showAlert('An error occurred. Please try again.', 'error');
+      }
+    });
+  </script>
+  </div>
+  <script src="/js/docare-animation.js"></script>
+</body>
+</html>

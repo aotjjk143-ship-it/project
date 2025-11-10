@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOCARE - Smart Donation Management</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- Hero Section with 3D Animation -->
+  <div style="position: relative; min-height: 100vh; overflow: hidden;">
+    <div id="three-container" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0;"></div>
+    
+    <div style="position: relative; z-index: 1;">
+      <!-- Navigation -->
+      <nav class="navbar">
+        <div class="nav-container">
+          <a href="/" class="logo">
+            <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+            DOCARE
+          </a>
+          <ul class="nav-links">
+            <li><a href="/" class="active">Home</a></li>
+            <li><a href="/login" class="btn btn-outline">Login</a></li>
+            <li><a href="/register" class="btn btn-primary">Get Started</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <!-- Hero Content -->
+      <div class="container" style="padding-top: 5rem; padding-bottom: 5rem;">
+        <div style="text-align: center; max-width: 800px; margin: 0 auto; color: white;">
+          <h1 style="font-size: 3.5rem; font-weight: 800; margin-bottom: 1.5rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">
+            Connect Hearts Through Giving
+          </h1>
+          <p style="font-size: 1.5rem; margin-bottom: 3rem; opacity: 0.95; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+            A smart platform connecting donors and receivers with real-time communication and seamless donation management.
+          </p>
+          <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+            <a href="/register" class="btn btn-primary" style="font-size: 1.25rem; padding: 1rem 2rem;">Start Donating</a>
+            <a href="/register" class="btn btn-secondary" style="font-size: 1.25rem; padding: 1rem 2rem;">Request Items</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Features Section -->
+  <div style="background: white; padding: 5rem 0;">
+    <div class="container">
+      <h2 style="text-align: center; font-size: 2.5rem; font-weight: 800; margin-bottom: 3rem;">Why Choose DOCARE?</h2>
+      
+      <div class="grid grid-cols-3">
+        <div class="card text-center">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">🎁</div>
+          <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">Easy Donations</h3>
+          <p style="color: var(--gray);">Post items you want to donate with photos and details. Help those in need effortlessly.</p>
+        </div>
+
+        <div class="card text-center">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">💬</div>
+          <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">Real-Time Chat</h3>
+          <p style="color: var(--gray);">Communicate directly with donors or receivers through our instant messaging system.</p>
+        </div>
+
+        <div class="card text-center">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">📊</div>
+          <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">Track History</h3>
+          <p style="color: var(--gray);">Keep track of all your donations and received items with detailed history logs.</p>
+        </div>
+
+        <div class="card text-center">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">🔔</div>
+          <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">Live Notifications</h3>
+          <p style="color: var(--gray);">Get instant updates on requests, acceptances, and messages in real-time.</p>
+        </div>
+
+        <div class="card text-center">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">🔒</div>
+          <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">Secure Platform</h3>
+          <p style="color: var(--gray);">Your data is protected with industry-standard security and encryption.</p>
+        </div>
+
+        <div class="card text-center">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">🌟</div>
+          <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">Make Impact</h3>
+          <p style="color: var(--gray);">Every donation counts. See the difference you're making in people's lives.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- How It Works -->
+  <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 5rem 0; color: white;">
+    <div class="container">
+      <h2 style="text-align: center; font-size: 2.5rem; font-weight: 800; margin-bottom: 3rem;">How It Works</h2>
+      
+      <div class="grid grid-cols-4">
+        <div style="text-align: center;">
+          <div style="width: 80px; height: 80px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 2rem; font-weight: 800; color: var(--primary);">1</div>
+          <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Sign Up</h3>
+          <p style="opacity: 0.9;">Create your free account in seconds</p>
+        </div>
+
+        <div style="text-align: center;">
+          <div style="width: 80px; height: 80px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 2rem; font-weight: 800; color: var(--primary);">2</div>
+          <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Post or Browse</h3>
+          <p style="opacity: 0.9;">Donate items or find what you need</p>
+        </div>
+
+        <div style="text-align: center;">
+          <div style="width: 80px; height: 80px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 2rem; font-weight: 800; color: var(--primary);">3</div>
+          <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Connect</h3>
+          <p style="opacity: 0.9;">Chat with donors or receivers</p>
+        </div>
+
+        <div style="text-align: center;">
+          <div style="width: 80px; height: 80px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 2rem; font-weight: 800; color: var(--primary);">4</div>
+          <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Make Impact</h3>
+          <p style="opacity: 0.9;">Complete the donation and help others</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA Section -->
+  <div style="background: white; padding: 5rem 0;">
+    <div class="container text-center">
+      <h2 style="font-size: 2.5rem; font-weight: 800; margin-bottom: 1.5rem;">Ready to Make a Difference?</h2>
+      <p style="font-size: 1.25rem; color: var(--gray); margin-bottom: 2rem;">Join thousands of people making the world a better place through giving.</p>
+      <a href="/register" class="btn btn-primary" style="font-size: 1.25rem; padding: 1rem 2rem;">Join DOCARE Today</a>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer style="background: var(--dark); color: white; padding: 2rem 0; text-align: center;">
+    <div class="container">
+      <p>&copy; 2024 DOCARE. All rights reserved. | Making the world better, one donation at a time.</p>
+    </div>
+  </footer>
+
+  <script src="/js/three-animation.js"></script>
+  <script>
+    // Initialize Three.js animation
+    initThreeAnimation('three-container');
+  </script>
+</body>
+</html>

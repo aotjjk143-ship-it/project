@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notifications - DOCARE</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/dashboard" class="logo">
+        <img src="/images/favicon.svg" alt="DOCARE" style="height: 32px;">
+        DOCARE
+      </a>
+      <ul class="nav-links">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/donate">Donate</a></li>
+        <li><a href="/donations">Browse</a></li>
+        <li><a href="/requests">Requests</a></li>
+        <li><a href="/chat">Chat</a></li>
+        <li><a href="/history">History</a></li>
+        <li style="position: relative;">
+          <a href="/notifications" class="active">
+            🔔
+            <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li><a href="/profile">Profile</a></li>
+        <li><a href="#" onclick="logout()" class="btn btn-outline">Logout</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container" style="padding-top: 3rem;">
+    <div style="max-width: 800px; margin: 0 auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1 style="font-size: 2rem; font-weight: 700;">Notifications 🔔</h1>
+        <button onclick="markAllAsRead()" class="btn btn-outline">Mark All as Read</button>
+      </div>
+
+      <div id="notificationsContainer">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script src="/js/socket-client.js"></script>
+  <script>
+    checkAuth();
+
+    async function loadNotifications() {
+      try {
+        const data = await apiRequest('/api/notifications');
+        displayNotifications(data.notifications);
+      } catch (error) {
+        document.getElementById('notificationsContainer').innerHTML = 
+          '<p style="color: var(--gray); text-align: center;">Error loading notifications</p>';
+      }
+    }
+
+    function displayNotifications(notifications) {
+      const container = document.getElementById('notificationsContainer');
+
+      if (notifications.length === 0) {
+        container.innerHTML = `
+          <div class="card text-center">
+            <div style="font-size: 4rem; margin-bottom: 1rem;">🔕</div>
+            <p style="color: var(--gray);">No notifications yet</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = notifications.map(notif => `
+        <div class="card mb-2" style="${!notif.isRead ? 'background: linear-gradient(to right, #eff6ff, white); border-left: 4px solid var(--primary);' : ''}">
+          <div style="display: flex; justify-content: space-between; align-items: start;">
+            <div style="flex: 1;">
+              <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <span style="font-size: 1.5rem;">${getNotificationIcon(notif.type)}</span>
+                <span style="font-weight: ${!notif.isRead ? '700' : '600'}; font-size: 1.125rem;">${notif.message}</span>
+              </div>
+              <div style="font-size: 0.875rem; color: var(--gray);">${formatDate(notif.createdAt)}</div>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+              ${!notif.isRead ? `
+                <button onclick="markAsRead('${notif._id}')" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                  Mark Read
+                </button>
+              ` : ''}
+              <button onclick="deleteNotification('${notif._id}')" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function getNotificationIcon(type) {
+      const icons = {
+        'donation': '🎁',
+        'request': '📨',
+        'accepted': '✅',
+        'declined': '❌',
+        'chat': '💬'
+      };
+      return icons[type] || '🔔';
+    }
+
+    async function markAsRead(id) {
+      try {
+        await apiRequest(`/api/notifications/${id}/read`, { method: 'PUT' });
+        loadNotifications();
+        updateNotificationBadge();
+      } catch (error) {
+        showAlert('Failed to mark as read', 'error');
+      }
+    }
+
+    async function markAllAsRead() {
+      try {
+        await apiRequest('/api/notifications/read-all', { method: 'PUT' });
+        showAlert('All notifications marked as read', 'success');
+        loadNotifications();
+        updateNotificationBadge();
+      } catch (error) {
+        showAlert('Failed to mark all as read', 'error');
+      }
+    }
+
+    async function deleteNotification(id) {
+      if (!confirm('Delete this notification?')) return;
+
+      try {
+        await apiRequest(`/api/notifications/${id}`, { method: 'DELETE' });
+        loadNotifications();
+        updateNotificationBadge();
+      } catch (error) {
+        showAlert('Failed to delete notification', 'error');
+      }
+    }
+
+    loadNotifications();
+  </script>
+</body>
+</html>
